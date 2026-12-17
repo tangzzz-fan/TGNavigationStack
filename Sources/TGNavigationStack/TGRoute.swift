@@ -1,5 +1,3 @@
-import Foundation
-
 /// A type representing a navigation destination in the application.
 ///
 /// Routes must be `Hashable` to work with SwiftUI's `NavigationStack`, and

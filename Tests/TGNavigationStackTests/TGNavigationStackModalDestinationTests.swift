@@ -61,4 +61,31 @@ struct TGNavigationStackModalDestinationTests {
 
         _ = stack
     }
+
+    @Test func modalDestinationMayReturnADifferentViewType() {
+        // Regression: the wrapper used to be forced to return `Destination`, which made
+        // wrapping in NavigationStack / adding a toolbar impossible.
+        let stack = TGNavigationStack(
+            state: NavigationState<TestRoute>(),
+            dispatch: { _ in }
+        ) {
+            Text("Root")
+        } destination: { route in
+            Text("Destination \(String(describing: route))")
+        } modalDestination: { route, style, dismiss in
+            // Multi-statement ViewBuilder body — needs @ViewBuilder on the parameter.
+            if style == .sheet {
+                NavigationStack {
+                    Text("Wrapped \(String(describing: route))")
+                        .toolbar {
+                            Button("Close") { dismiss() }
+                        }
+                }
+            } else {
+                Text("Cover")
+            }
+        }
+
+        _ = stack
+    }
 }
