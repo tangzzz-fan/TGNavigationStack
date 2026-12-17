@@ -1,5 +1,3 @@
-import Foundation
-
 /// Defines how a route should be presented modally.
 public enum PresentationStyle: Sendable, Hashable {
     case sheet

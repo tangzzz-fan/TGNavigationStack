@@ -1,5 +1,3 @@
-import Foundation
-
 /// Actions for manipulating `NavigationState`.
 public enum NavigationAction<Route: TGRoute>: Equatable, Sendable {
     /// Replaces the current navigation path.

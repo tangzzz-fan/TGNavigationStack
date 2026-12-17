@@ -85,7 +85,7 @@ TGNavigationStack(
 
 When you need to inject a close button, title bar, or other modal wrapper, pass the optional `modalDestination` closure. The `dismiss` callback always dispatches `NavigationAction.dismiss`; do side-effects first, then call it.
 
-Note: Swift's `@ViewBuilder` cannot be applied to an optional closure parameter, so the `modalDestination` body must be a single expression. Wrap multi-statement bodies in `Group { }` if you need view-builder DSL.
+`modalDestination` is a `@ViewBuilder` and may return a different view type than `destination` (e.g. wrap the modal in its own `NavigationStack`). `style` is the style the modal is actually shown with: on macOS, `.fullScreenCover` falls back to `.sheet`.
 
 ```swift
 TGNavigationStack(
@@ -96,9 +96,9 @@ TGNavigationStack(
 } destination: { route in
     DestinationView(route: route)
 } modalDestination: { route, style, dismiss in
-    Group {
-        switch route {
-        case .speakingRoom:
+    switch route {
+    case .speakingRoom:
+        NavigationStack {
             DestinationView(route: route)
                 .toolbar { ToolbarItem(placement: .topBarLeading) {
                     Button("关闭") {
@@ -106,9 +106,9 @@ TGNavigationStack(
                         dismiss()
                     }
                 } }
-        default:
-            DestinationView(route: route)
         }
+    default:
+        DestinationView(route: route)
     }
 }
 ```

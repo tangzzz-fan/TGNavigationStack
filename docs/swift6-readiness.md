@@ -22,7 +22,7 @@ View / `dispatch` 留在 MainActor；reducer 可在任意隔离下调用。
 ## 刻意保留的约定
 
 **`present` 覆盖已有 modal，库不自动 `dismiss` 再 present。**  
-从 `.sheet` 切到 `.fullScreenCover`（或反向）时，请先 `dismiss` 再 `present`。把编排放在 App reducer，避免库内猜动画时序。
+从 `.sheet` 切到 `.fullScreenCover`（或反向）时，请先 `dismiss` 再 `present`。把编排放在 App reducer，避免库内猜动画时序。（库会忽略切换时旧 modal 回写的 nil，不会误关新 modal；但转场动画仍由系统决定。）
 
 ---
 

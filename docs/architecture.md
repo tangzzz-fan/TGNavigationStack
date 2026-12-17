@@ -34,7 +34,7 @@ SwiftUI 自 iOS 16 引入 `NavigationStack` + `navigationDestination`；本库�
 | 容器 | `NavigationStack(path:)` | 可编程栈；本库绑 `[Route]` |
 | 目的地注册 | `.navigationDestination(for:)` | 按类型声明 destination View |
 | 声明式跳转 | `NavigationLink(value:)` | 往 path 追加 value（App 侧使用） |
-| Modal | `.sheet(item:)` / `.fullScreenCover(item:)` | 依赖 `Identifiable`；watchOS 无 fullScreenCover |
+| Modal | `.sheet(item:)` / `.fullScreenCover(item:)` | 依赖 `Identifiable`；macOS 无 fullScreenCover（本库回退为 sheet） |
 | 列式布局 | `NavigationSplitView` | iPad / Mac 主从；**本库暂不覆盖** |
 
 ### 2.2 两条 path 模型
@@ -146,7 +146,7 @@ Destination 必须挂在能「看到」该 value 的层级。挂错（例如只�
 | `NavigationAction<Route>` | setPath / push / pop / popToRoot / present / dismiss | 意图 |
 | `navigationReducer` | 纯状态转移（非 MainActor） | 实现核心 |
 | `TGNavigationStack` | SwiftUI 适配：Binding 桥接 + destination | 适配器 |
-| `TGNavigationStack.modalDestination` | modal chrome 注入点（optional 闭包） | 适配器扩展点 |
+| `TGNavigationStack.modalDestination` | modal chrome 注入点（`@ViewBuilder` 闭包，可返回独立 View 类型） | 适配器扩展点 |
 
 ### 4.1 状态形状
 
@@ -173,8 +173,8 @@ Root 不在 `path` 里：与系统 `NavigationStack` 一致 — root 是 `Naviga
 ### 4.3 适配层行为
 
 - `path` Binding：`get` 读 `state.path`；`set` → `dispatch(.setPath)`。
-- sheet / fullScreenCover：仅当 `presentationStyle` 匹配时 item 非 nil；`set` 为 nil → `dispatch(.dismiss)`。
-- `fullScreenCover` 仅在 iOS / tvOS 编译（watchOS 等无此 API）。
+- sheet / fullScreenCover：仅当 `presentationStyle` 匹配时 item 非 nil；`set` 为 nil **且该样式正是当前呈现的 modal** → `dispatch(.dismiss)`。切换样式时 SwiftUI 对旧 modal 回写的 nil 会被忽略，不会误关新 modal。判断逻辑集中在 `ModalPresentationRule`（纯函数，有单测）。
+- `fullScreenCover` 在除 macOS 外的平台编译；macOS 上 `.fullScreenCover` 请求回退为 sheet 呈现，state 与屏幕保持一致。
 - modal 渲染走 `presentedView(_:style:)`：优先用调用方提供的 `modalDestination` 包装（注入 toolbar / 关闭按钮 / 标题栏等），fallback 到 `destination(route)`。`modalDestination` 拿到的 `dismiss` 闭包是统一回写 `NavigationAction.dismiss` 的入口，调用方可先做业务副作用再调 `dismiss()`。
 
 ---
@@ -229,7 +229,7 @@ TGNavigationStack(
 
 ## 7. 已知产品层限制（使用前必读）
 
-1. **同时只有一个 modal** — `present` 覆盖字段；从 sheet 切到 fullScreenCover 而未先 dismiss，系统呈现可能异常。建议：先 `dismiss` 再 `present`，或在 reducer 里做成显式策略。
+1. **同时只有一个 modal** — `present` 覆盖字段；从 sheet 切到 fullScreenCover 而未先 dismiss 时，库保证不会误发 `.dismiss`，但系统转场动画仍可能不理想。建议：先 `dismiss` 再 `present`，或在 reducer 里做成显式策略。
 2. **Modal 内容默认无独立 path** — `destination(route)` 直接作为 sheet 根；若 modal 内还要 push，需在 App 内再包一层 `NavigationStack` 或扩展状态模型。
 3. **`setPath` 是手势与程序化裁剪的汇合点** — 业务若滥用 `setPath` 做「智能跳转」，会与侧滑回写交织；优先 `push` / `pop` / `popToRoot`，把 `setPath` 留给 Binding 与明确的栈替换（如 Deep Link 注入）。
 4. **Route 身份** — 默认 `id` 为路由值本身（`var id: Self { self }`）。需要「相等路由、不同呈现实例」时，在该 Route 上显式实现 `id`。

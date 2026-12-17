@@ -1,5 +1,3 @@
-import Foundation
-
 /// Updates navigation state based on the provided action.
 ///
 /// Pure state transition: not MainActor-isolated. Call it from whatever

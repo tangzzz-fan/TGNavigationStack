@@ -7,16 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-09-02
+## [1.2.0] - 2026-12-17
 
 ### Added
-- **`TGNavigationStack.modalDestination`**: new optional closure parameter that lets callers wrap modal routes with custom chrome (toolbar, title bar, dismiss button) without giving up the library's single-source-of-truth state binding.
-  - Signature: `((Route, PresentationStyle, @escaping @MainActor () -> Void) -> Destination)?`
-  - Note: Swift's `@ViewBuilder` cannot be applied to an optional closure parameter, so the closure body must be a single expression. Wrap multi-statement bodies in `Group { }` if needed.
+- **`TGNavigationStack.modalDestination`**: a `@ViewBuilder` closure that lets callers wrap modal routes with custom chrome (toolbar, title bar, dismiss button) without giving up the library's single-source-of-truth state binding.
+  - Signature: `(Route, PresentationStyle, @escaping @MainActor () -> Void) -> ModalContent`
+  - `TGNavigationStack` gains a fourth generic parameter `ModalContent`, so the wrapper may return a different view type than `destination` (e.g. its own `NavigationStack`). `if` / `switch` and multi-statement bodies work directly.
   - `dismiss` callback is the canonical way to close the modal from inside the wrapper; it dispatches `.dismiss` and is safe to call after side-effects.
-  - `PresentationStyle` lets callers differentiate sheet vs fullScreenCover decoration.
-  - When `nil` (default), behavior is identical to 1.1.0 — fully backward compatible.
+  - `PresentationStyle` is the style the modal is actually shown with (see the macOS fallback below), so callers can differentiate sheet vs fullScreenCover decoration.
+  - Omitting `modalDestination` keeps 1.1.0 behavior — fully backward compatible for existing call sites.
   - Motivation: callers (e.g. FluentWork) currently hand-roll dismiss buttons in every modal route because some pages need to fire side effects (e.g. `.endTap` before close) while others close directly. This extension point keeps side effects at the call site while removing the boilerplate.
+- `fullScreenCover` is now available on watchOS and visionOS (previously compiled only on iOS / tvOS).
+- Binding-logic tests (`ModalPresentationRuleTests`) for modal show / dismiss rules.
+
+### Fixed
+- Switching from a sheet to a fullScreenCover (or back) without dismissing first could dispatch a spurious `.dismiss` when SwiftUI tore down the old modal, closing the new one. The binding now only dispatches `.dismiss` for the modal style that is currently active.
+- On macOS, `present(_, style: .fullScreenCover)` set state but showed nothing. It now falls back to a sheet.
+
+### Removed
+- Unused `import Foundation` from core files.
 
 ### Example
 
@@ -31,11 +40,13 @@ TGNavigationStack(
 } modalDestination: { route, style, dismiss in
     switch route {
     case .speakingRoom:
-        DestinationView(route: route).toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("关闭") {
-                    store.dispatch(.speakingRoom(.session(.endTap)))
-                    dismiss()
+        NavigationStack {
+            DestinationView(route: route).toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("关闭") {
+                        store.dispatch(.speakingRoom(.session(.endTap)))
+                        dismiss()
+                    }
                 }
             }
         }
